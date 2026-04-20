@@ -1,0 +1,38 @@
+name: Publish
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: |
+          export AIRFLOW_CONSTRAINTS_URL="https://raw.githubusercontent.com/apache/airflow/constraints-2.9.0/constraints-3.11.txt"
+          python -m pip install --upgrade pip
+          python -m pip install -e .[dev] --constraint "$AIRFLOW_CONSTRAINTS_URL"
+
+      - name: Build package
+        run: python -m build
+
+      - name: Publish to GitHub Packages (PyPI API)
+        env:
+          TWINE_USERNAME: ${{ secrets.GITHUB_PACKAGES_USERNAME }}
+          TWINE_PASSWORD: ${{ secrets.GITHUB_PACKAGES_TOKEN }}
+          GITHUB_PACKAGES_PYPI_URL: ${{ secrets.GITHUB_PACKAGES_PYPI_URL }}
+        run: |
+          test -n "$GITHUB_PACKAGES_PYPI_URL"
+          python -m twine upload --repository-url "$GITHUB_PACKAGES_PYPI_URL" dist/*
